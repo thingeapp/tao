@@ -11,10 +11,26 @@ use super::keycode_from_scancode;
 
 /// Spawn Device event thread. Only works on x11 since wayland doesn't have such global events.
 pub fn spawn(device_tx: async_channel::Sender<DeviceEvent>) {
-  std::thread::spawn(async move || unsafe {
-    let xlib = xlib::Xlib::open().unwrap();
-    let xinput2 = xinput2::XInput2::open().unwrap();
+  std::thread::spawn(move || unsafe {
+    let xlib = match xlib::Xlib::open() {
+      Ok(xlib) => xlib,
+      Err(e) => {
+        log::warn!("Failed to open Xlib, device events will be unavailable: {e}");
+        return;
+      }
+    };
+    let xinput2 = match xinput2::XInput2::open() {
+      Ok(xinput2) => xinput2,
+      Err(e) => {
+        log::warn!("Failed to open XInput2, device events will be unavailable: {e}");
+        return;
+      }
+    };
     let display = (xlib.XOpenDisplay)(ptr::null());
+    if display.is_null() {
+      log::warn!("Failed to open X display, device events will be unavailable");
+      return;
+    }
     let root = (xlib.XDefaultRootWindow)(display);
     // TODO Add more device event mask
     let mask = xinput2::XI_RawKeyPressMask | xinput2::XI_RawKeyReleaseMask;
@@ -25,8 +41,9 @@ pub fn spawn(device_tx: async_channel::Sender<DeviceEvent>) {
     };
     (xinput2.XISelectEvents)(display, root, &mut event_mask as *mut _, 1);
 
-    #[allow(clippy::uninit_assumed_init)]
-    let mut event: xlib::XEvent = std::mem::MaybeUninit::uninit().assume_init();
+    // XEvent is a C union; the all-zero bit pattern is a valid value and the
+    // event is fully overwritten by XNextEvent before first use.
+    let mut event: xlib::XEvent = std::mem::zeroed();
     loop {
       (xlib.XNextEvent)(display, &mut event);
 

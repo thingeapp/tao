@@ -124,6 +124,18 @@ pub fn primary_monitor<W: DisplayExt>(display: &W) -> Option<RootMonitorHandle> 
 }
 
 #[inline]
+pub fn from_point<W: DisplayExt>(display: &W, x: f64, y: f64) -> Option<MonitorHandle> {
+  // GTK4 removed `gdk_display_get_monitor_at_point`; scan monitor geometries
+  // (logical coordinates) instead.
+  available_monitors(display).into_iter().find(|m| {
+    let rect = m.monitor.geometry();
+    let (rx, ry) = (f64::from(rect.x()), f64::from(rect.y()));
+    let (rw, rh) = (f64::from(rect.width()), f64::from(rect.height()));
+    x >= rx && x < rx + rw && y >= ry && y < ry + rh
+  })
+}
+
+#[inline]
 pub fn available_monitors<W: DisplayExt>(display: &W) -> VecDeque<MonitorHandle> {
   display
     .monitors()

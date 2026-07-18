@@ -37,7 +37,7 @@ type GtkApp = Application;
 use crate::platform_impl::platform::device;
 use crate::{
   dpi::{LogicalPosition, LogicalSize, PhysicalPosition},
-  error::ExternalError,
+  error::{ExternalError, NotSupportedError},
   event::{
     ElementState, Event, MouseButton, MouseScrollDelta, StartCause, TouchPhase, WindowEvent,
   },
@@ -78,8 +78,8 @@ pub struct EventLoopWindowTarget<T> {
 
 impl<T> EventLoopWindowTarget<T> {
   #[inline]
-  pub fn monitor_from_point(&self, _: f64, _: f64) -> Option<MonitorHandle> {
-    None
+  pub fn monitor_from_point(&self, x: f64, y: f64) -> Option<MonitorHandle> {
+    monitor::from_point(&self.display, x, y)
   }
 
   #[inline]
@@ -163,9 +163,13 @@ impl<T> EventLoopWindowTarget<T> {
     self.display.backend().is_x11()
   }
 
+  /// GTK4 does not expose the global pointer position (Wayland has no global
+  /// coordinates; `gdk_device_get_position` was removed), so this is not
+  /// supported at the event-loop level. Use `Window::cursor_position` for a
+  /// window-relative position instead.
   #[inline]
   pub fn cursor_position(&self) -> Result<PhysicalPosition<f64>, ExternalError> {
-    Ok(PhysicalPosition::new(0., 0.))
+    Err(ExternalError::NotSupported(NotSupportedError::new()))
   }
 
   #[inline]
@@ -219,7 +223,10 @@ pub(crate) struct PlatformSpecificEventLoopAttributes {
 }
 
 impl<T: 'static> EventLoop<T> {
-  pub(crate) fn new(attrs: &PlatformSpecificEventLoopAttributes) -> EventLoop<T> {
+  // Takes &mut for signature parity with the Windows/macOS impls, which
+  // mutate the attributes; the shared call site passes &mut on every platform.
+  #[allow(clippy::needless_pass_by_ref_mut)]
+  pub(crate) fn new(attrs: &mut PlatformSpecificEventLoopAttributes) -> EventLoop<T> {
     if !attrs.any_thread {
       assert_is_main_thread("new_any_thread");
     }
@@ -951,7 +958,7 @@ impl<T: 'static> EventLoop<T> {
   /// There are a dew notibale event will sent to callback when state is transisted:
   /// - On any state moves to `LoopDestroyed`, a `LoopDestroyed` event is sent.
   /// - On `NewStart` to `EventQueue`, a `NewEvents` with corresponding `StartCause` depends on
-  /// current control flow is sent.
+  ///   current control flow is sent.
   /// - On `EventQueue` to `DrawQueue`, a `MainEventsCleared` event is sent.
   /// - On `DrawQueue` back to `NewStart`, a `RedrawEventsCleared` event is sent.
   pub(crate) fn run_return<F>(&mut self, mut callback: F) -> i32

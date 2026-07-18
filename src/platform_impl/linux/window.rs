@@ -262,15 +262,27 @@ impl Window {
     }
   }
 
+  /// GTK4 does not expose a window's position on screen (Wayland has no
+  /// global coordinates and `gtk_window_get_position` was removed), so this
+  /// is not supported.
   pub fn inner_position(&self) -> Result<PhysicalPosition<i32>, NotSupportedError> {
-    Ok(PhysicalPosition::new(0, 0))
+    Err(NotSupportedError::new())
   }
 
+  /// GTK4 does not expose a window's position on screen (Wayland has no
+  /// global coordinates and `gtk_window_get_position` was removed), so this
+  /// is not supported.
   pub fn outer_position(&self) -> Result<PhysicalPosition<i32>, NotSupportedError> {
-    Ok(PhysicalPosition::new(0, 0))
+    Err(NotSupportedError::new())
   }
 
-  pub fn set_outer_position<P: Into<Position>>(&self, _: P) {}
+  /// GTK4 removed `gtk_window_move`; windows cannot be positioned
+  /// programmatically. This is a no-op.
+  pub fn set_outer_position<P: Into<Position>>(&self, _: P) {
+    log::warn!(
+      "`set_outer_position` is unsupported on GTK4: windows cannot be positioned programmatically"
+    );
+  }
 
   pub fn set_background_color(&self, color: Option<RGBA>) {
     if let Err(e) = self.window_requests_tx.send_blocking((
@@ -508,11 +520,30 @@ impl Window {
     }
   }
 
-  pub fn set_always_on_bottom(&self, _always_on_bottom: bool) {}
+  /// GTK4 removed `gtk_window_set_keep_below`; stacking order is
+  /// compositor-controlled. This is a no-op.
+  pub fn set_always_on_bottom(&self, _always_on_bottom: bool) {
+    log::warn!(
+      "`set_always_on_bottom` is unsupported on GTK4: stacking order is compositor-controlled"
+    );
+  }
 
-  pub fn set_always_on_top(&self, _always_on_top: bool) {}
+  /// GTK4 removed `gtk_window_set_keep_above`; stacking order is
+  /// compositor-controlled. This is a no-op.
+  pub fn set_always_on_top(&self, _always_on_top: bool) {
+    log::warn!(
+      "`set_always_on_top` is unsupported on GTK4: stacking order is compositor-controlled"
+    );
+  }
 
-  pub fn set_window_icon(&self, _window_icon: Option<Icon>) {}
+  /// GTK4 removed per-window pixel icons (`gtk_window_set_icon`); icons come
+  /// from the desktop file / icon theme via `gtk_window_set_icon_name`. This
+  /// is a no-op.
+  pub fn set_window_icon(&self, _window_icon: Option<Icon>) {
+    log::warn!(
+      "`set_window_icon` is unsupported on GTK4: set an icon theme name via the application's desktop file instead"
+    );
+  }
 
   pub fn set_ime_position<P: Into<Position>>(&self, _position: P) {
     //TODO
@@ -590,8 +621,8 @@ impl Window {
   }
 
   #[inline]
-  pub fn monitor_from_point(&self, _: f64, _: f64) -> Option<RootMonitorHandle> {
-    None
+  pub fn monitor_from_point(&self, x: f64, y: f64) -> Option<RootMonitorHandle> {
+    monitor::from_point(&self.display(), x, y).map(|inner| RootMonitorHandle { inner })
   }
 
   #[inline]

@@ -230,9 +230,7 @@ pub struct WindowAttributes {
   ///
   /// ## Platform-specific:
   ///
-  /// - **Linux(x11):** Result depends on the system's window manager. Consider this setting a suggestion.
-  /// - **Linux(Wayland):** Unsupported.
-  // TODO: Unsupported in gtk4
+  /// - **Linux:** Unsupported (GTK4 removed `gtk_window_set_keep_above`; stacking order is compositor-controlled).
   pub always_on_top: bool,
 
   /// Whether the window should always be on bottom of other windows.
@@ -241,9 +239,7 @@ pub struct WindowAttributes {
   ///
   /// ## Platform-specific:
   ///
-  /// - **Linux(x11):** Result depends on the system's window manager. Consider this setting a suggestion.
-  /// - **Linux(Wayland):** Unsupported.
-  // TODO: Unsupported in gtk4
+  /// - **Linux:** Unsupported (GTK4 removed `gtk_window_set_keep_below`; stacking order is compositor-controlled).
   pub always_on_bottom: bool,
 
   /// The window icon.
